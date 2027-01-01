@@ -24,7 +24,7 @@ hermes plugins enable loci
 3. Open Loci, complete its setup, and enable **Settings → Advanced → Agent Access**. Keep Loci running in the background.
 4. Run `/reload-mcp` or start a new Hermes conversation. Ask “Check my Loci models and give me one short local answer.” Reuse an installed model, or approve a compatible model download after reviewing its size.
 
-No credential copying or separate connector runtime is needed. Hermes uses its built-in local application discovery and HTTP MCP connection. Its normal approval controls apply to write-capable tools, including downloads, file output and persistent indexing. Background tasks that require approval fail instead of waiting indefinitely.
+The original HTTP package uses local application discovery. The replacement package uses a signed connector that supports both discovery formats. Both retain Hermes approval controls for write-capable tools. Never add a token to the discovery file by hand.
 
 The linked installer is Loci 0.1.33 (61,905,465 bytes). Verify its SHA-256 before opening:
 
@@ -50,7 +50,7 @@ If model files are being checked, or a download is paused or installing, preserv
 
 Model inference runs on the Mac. Inputs, file paths and returned results enter the Hermes conversation and follow the data policies of the model provider configured in Hermes. Selected-file processing can avoid sending whole documents to that provider, but returned summaries, quotes, extracted values, search passages and transcripts can still disclose their contents.
 
-This package contains manifests, skills and documentation. It includes no executable payload, startup script, self-updater, credential storage, telemetry or reporting endpoint. Hermes reads Loci's local discovery file at `~/Library/Application Support/LociRust/agent-api.json`, checks that its process is running, and attaches the token to the discovered loopback MCP endpoint. The package itself does not open that file or handle the token. Do not paste connection tokens into a conversation or configuration.
+In HTTP mode Hermes handles the local bearer. In stdio mode the bundled connector checks the local listener and reads the credential from macOS Keychain or the older owner-only discovery record. macOS may request approval. Do not paste tokens into chat or configuration.
 
 The separately installed Loci app has access to authorized local files and models. Tools can download models, write requested extraction output and maintain a local search index; approve only the paths and operations you intend. App installation and model downloads use the network. Loci's own diagnostics settings and data practices are described in its [privacy policy](https://askloci.ai/privacy). The plugin does not change those settings or expose Loci's private conversations, mail accounts or memories.
 

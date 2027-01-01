@@ -1,6 +1,7 @@
 import { pathToFileURL } from "node:url";
 // One client message maps to one local HTTP request. No retries or persistence:
 // a failed file-writing or generation request must never be silently repeated.
+import { request as httpsRequest } from "node:https";
 import { request as httpRequest } from "node:http";
 import { readEndpoint, endpointPath } from "./endpoint.mjs";
 import { SseReader } from "./sse.mjs";
@@ -343,7 +344,12 @@ export class Bridge {
         throw new ConnectorError("The MCP request is too large.");
       // node:http does not follow redirects or read HTTP_PROXY. No pooled sockets.
       const response = await new Promise((resolve, reject) => {
-        request = httpRequest(endpoint.url, {
+        request = (endpoint.pin ? httpsRequest : httpRequest)(endpoint.url, {
+          ...(endpoint.pin ? {
+            ca: "-----BEGIN CERTIFICATE-----\n" + endpoint.pin + "\n-----END CERTIFICATE-----\n",
+            minVersion: "TLSv1.3",
+            rejectUnauthorized: true,
+          } : {}),
           method: "POST",
           headers: this.headers(message, endpoint, body.length),
           agent: false,
@@ -355,7 +361,7 @@ export class Bridge {
             () => request.destroy(new ConnectorError(TIMEOUT)),
             this.limits.connect,
           );
-          socket.once("connect", () => clearTimeout(connectTimer));
+          socket.once(endpoint.pin ? "secureConnect" : "connect", () => clearTimeout(connectTimer));
         });
         request.once("close", () => clearTimeout(connectTimer));
         request.setTimeout(this.limits.idle, () =>

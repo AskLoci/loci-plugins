@@ -9,7 +9,7 @@ Guide the user to their first local model answer. They may not have Loci or a mo
 
 ## Connect
 
-Use the host's available Loci MCP tools. Call `loci_status` if it is available. This Hermes package has no `loci_setup` tool or separate executable connector; a successful plugin install alone does not establish a connection.
+Call `loci_setup` if advertised, otherwise use `loci_status`. Confirm a working connection separately from installation.
 
 If Loci tools are missing, check whether the plugin is enabled and whether the direct-download Loci app is installed and running on this Mac. The setup skill remains available before app installation. Give one concrete next step based on the observed state; a missing connection does not mean the app is absent.
 
@@ -23,7 +23,7 @@ When the app is absent:
 
 Use the direct-download app, because the Mac App Store version does not expose Agent Access. Do not replace an existing installation, download a model or alter another session without authorization. Do not bypass macOS security warnings. No manual credential copying or extra Node.js runtime is needed.
 
-Hermes discovers the endpoint through its built-in application connection and handles authentication. Never read, copy, print, or write the discovery token. Do not guess a port or fall back to unauthenticated requests. Do not reconfigure the user's model provider to use Loci; these tools complement that provider.
+Use the installed integration for authentication. Never read, copy, print or write the token. Do not guess a port or change the configured model provider.
 
 For stale settings, HTTP 401, or a connection that points to the wrong app: identify the intended Loci installation and profile. Refresh Agent Access by turning it off and on in that app when no work is active, then run `/reload-mcp` in Hermes or start a new session. A responding health endpoint alone is insufficient. Re-reading an unchanged credential file cannot repair a stale connection. Preserve development profiles, unrelated apps and active work. Stop after one unchanged repair attempt and explain the remaining mismatch.
 

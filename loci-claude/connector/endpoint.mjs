@@ -1,6 +1,6 @@
 import { pathToFileURL } from "node:url";
-// Read only the owner-only discovery file. Verify its PID, UID and exact listener
-// before authentication. Never resolve DNS, follow redirects, or use a proxy.
+// Verify the owner-only discovery file and local listener before reading
+// Keychain or authenticating. Never resolve DNS, follow redirects, or use a proxy.
 import { open, constants } from "node:fs/promises";
 import { execFile } from "node:child_process";
 import { join } from "node:path";
@@ -13,6 +13,14 @@ import {
 } from "./protocol.mjs";
 
 const LIMIT = 16 * 1024;
+const SERVICES = new Set([
+  "ai.askloci.agent-api",
+  "ai.askloci.tester.ai.askloci.agent-api",
+  "ai.askloci.enterprise.ai.askloci.agent-api",
+]);
+const HEX = /^[a-f0-9]{64}$/;
+const KEYCHAIN_FAILED =
+  "Cannot read the Loci credential from Keychain. Check Agent Access in the intended Loci app and run loci_setup again.";
 const INVALID =
   "Loci’s connection settings need refreshing. In the intended Loci app, turn Settings → Advanced → Agent Access off and on when no work is running, then run loci_setup again.";
 export function endpointPath(env = process.env) {
@@ -31,11 +39,27 @@ export function parseEndpoint(bytes) {
   if (!object(file)) throw new ConnectorError(INVALID, "invalid_connection");
   if (!Number.isInteger(file.pid) || file.pid <= 0 || file.pid > 0xffffffff)
     throw new ConnectorError(STALE, "stale_connection");
-  if (typeof file.token !== "string" || !/^[a-f\d]{64}$/i.test(file.token))
-    throw new ConnectorError(
-      "Invalid Loci access token. Refresh Agent Access in the intended Loci app when no work is running, then run loci_setup again.",
-      "invalid_connection",
-    );
+  if (file.schema === 2) {
+    if (
+      Object.hasOwn(file, "token") ||
+      typeof file.tls_certificate_der !== "string" ||
+      !file.tls_certificate_der ||
+      Buffer.from(file.tls_certificate_der, "base64").toString("base64") !== file.tls_certificate_der ||
+      !SERVICES.has(file.credential_service) ||
+      typeof file.credential_account !== "string" ||
+      !HEX.test(file.credential_account)
+    )
+      throw new ConnectorError(INVALID, "invalid_connection");
+  } else if (
+    (file.schema !== undefined && file.schema !== 1) ||
+    Object.hasOwn(file, "tls_certificate_der") ||
+    Object.hasOwn(file, "credential_service") ||
+    Object.hasOwn(file, "credential_account") ||
+    typeof file.token !== "string" ||
+    !/^[a-f\d]{64}$/i.test(file.token)
+  ) {
+    throw new ConnectorError(INVALID, "invalid_connection");
+  }
   let url;
   try {
     url = new URL(file.mcp_url);
@@ -46,7 +70,7 @@ export function parseEndpoint(bytes) {
     );
   }
   if (
-    url.protocol !== "http:" ||
+    url.protocol !== (file.schema === 2 ? "https:" : "http:") ||
     !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname) ||
     url.username ||
     url.password ||
@@ -61,6 +85,14 @@ export function parseEndpoint(bytes) {
     );
   }
   if (url.hostname === "localhost") url.hostname = "127.0.0.1";
+  if (file.schema === 2)
+    return {
+      url,
+      pid: file.pid,
+      pin: file.tls_certificate_der,
+      service: file.credential_service,
+      account: file.credential_account,
+    };
   return { url, token: file.token, pid: file.pid };
 }
 
@@ -164,7 +196,43 @@ export function inspectListener(endpoint, uid, signal) {
   });
 }
 
-export async function readEndpoint(path, signal, inspect = inspectListener) {
+function keychainToken({ service, account }, signal, execute) {
+  return new Promise((resolve, reject) => {
+    // Never forward a subprocess error, stdout or stderr to the client.
+    const fail = () =>
+      reject(new ConnectorError(KEYCHAIN_FAILED, "connection_unverified"));
+    try {
+      execute(
+        "/usr/bin/security",
+        ["find-generic-password", "-s", service, "-a", account, "-w"],
+        {
+          encoding: "buffer",
+          timeout: 5000,
+          maxBuffer: LIMIT,
+          env: { LC_ALL: "C" },
+          signal,
+        },
+        (error, stdout, stderr) => {
+          if (Buffer.isBuffer(stderr)) stderr.fill(0);
+          if (!Buffer.isBuffer(stdout)) return fail();
+          const token = error ? "" : stdout.toString("utf8").replace(/\n$/, "");
+          stdout.fill(0);
+          if (!HEX.test(token)) return fail();
+          resolve(token);
+        },
+      );
+    } catch {
+      fail();
+    }
+  });
+}
+
+export async function readEndpoint(
+  path,
+  signal,
+  inspect = inspectListener,
+  execute = execFile,
+) {
   let file;
   try {
     signal?.throwIfAborted();
@@ -224,7 +292,13 @@ export async function readEndpoint(path, signal, inspect = inspectListener) {
   signal?.throwIfAborted();
   await inspect(endpoint, uid, signal);
   signal?.throwIfAborted();
-  return endpoint;
+  if (endpoint.token) return endpoint;
+  const token = await keychainToken(endpoint, signal, execute);
+  signal?.throwIfAborted();
+  // A Keychain prompt can outlast the original listener.
+  await inspect(endpoint, uid, signal);
+  signal?.throwIfAborted();
+  return { pid: endpoint.pid, url: endpoint.url, pin: endpoint.pin, token };
 }
 
 if (
@@ -267,6 +341,115 @@ if (
         () => parseEndpoint(bytes),
         (error) => !error.message.includes("PRIVATE"),
       );
+  });
+  const v2 = {
+    schema: 2,
+    pid: 42,
+    tls_certificate_der: "ZmFrZQ==",
+    mcp_url: "https://127.0.0.1:1234/mcp",
+    credential_service: "ai.askloci.agent-api",
+    credential_account: "a".repeat(64),
+  };
+  test("discovery rejects unknown schemas and mixed credentials", () => {
+    const parse = (changes) =>
+      parseEndpoint(Buffer.from(JSON.stringify({ ...v2, ...changes })));
+    for (const changes of [
+      { schema: 3 },
+      { tls_certificate_der: undefined },
+      { mcp_url: "http://127.0.0.1:1234/mcp" },
+      { schema: "2" },
+      { schema: null },
+      { schema: 1, token: "a".repeat(64) },
+      { token: "b".repeat(64) },
+      { credential_service: "other" },
+      { credential_account: "a".repeat(63) },
+      { credential_account: "A".repeat(64) },
+      { credential_account: ["a".repeat(64)] },
+    ])
+      assert.throws(() => parse(changes), ConnectorError);
+  });
+  test("Keychain lookup follows listener checks and never exposes subprocess errors", async () => {
+    const folder = await mkdtemp(join(tmpdir(), "loci-keychain-"));
+    const path = join(folder, "agent-api.json");
+    const token = "d".repeat(64);
+    const save = (file) =>
+      writeFile(path, JSON.stringify(file), { mode: 0o600 });
+    const order = [];
+    const inspect = async (endpoint) => {
+      assert.equal(endpoint.token, undefined);
+      order.push("inspect");
+    };
+    try {
+      for (const service of SERVICES) {
+        await save({ ...v2, credential_service: service });
+        const execute = (file, args, options, callback) => {
+          order.push("lookup");
+          assert.equal(file, "/usr/bin/security");
+          assert.deepEqual(args, [
+            "find-generic-password",
+            "-s",
+            service,
+            "-a",
+            v2.credential_account,
+            "-w",
+          ]);
+          assert.equal(options.encoding, "buffer");
+          callback(null, Buffer.from(token + "\n"));
+        };
+        const found = await readEndpoint(path, undefined, inspect, execute);
+        assert.deepEqual(order.splice(0), ["inspect", "lookup", "inspect"]);
+        assert.deepEqual(found, {
+          url: new URL(v2.mcp_url),
+          pin: v2.tls_certificate_der,
+          pid: v2.pid,
+          token,
+        });
+      }
+      let calls = 0;
+      const mock = (text, error = null) => (_file, _args, _options, done) => {
+        calls++;
+        done(error, Buffer.from(text), Buffer.from(token));
+      };
+      const refuse = async () => {
+        throw new ConnectorError(STALE);
+      };
+      await assert.rejects(readEndpoint(path, undefined, refuse, mock(token)));
+      assert.equal(calls, 0);
+      for (const execute of [
+        mock(""),
+        mock(token.toUpperCase()),
+        mock(token + "\n\n"),
+        mock(" " + token),
+        mock(token, new Error(token)),
+        () => {
+          throw new Error(token);
+        },
+      ])
+        await assert.rejects(readEndpoint(path, undefined, inspect, execute), {
+          message: KEYCHAIN_FAILED,
+          connectionState: "connection_unverified",
+        });
+      let checked = false;
+      const changed = async () => {
+        if (checked) await refuse();
+        checked = true;
+      };
+      await assert.rejects(readEndpoint(path, undefined, changed, mock(token)), {
+        message: STALE,
+      });
+      const before = calls;
+      await save({ schema: 1, mcp_url: v2.mcp_url.replace("https:", "http:"), pid: v2.pid, token });
+      const legacy = await readEndpoint(
+        path,
+        undefined,
+        async () => {},
+        mock(token),
+      );
+      assert.equal(legacy.token, token);
+      assert.equal(calls, before);
+    } finally {
+      await rm(folder, { recursive: true, force: true });
+    }
   });
   test("ownership inspection rejects stale, truncated, duplicate and wrong owner records", () => {
     const endpoint = parseEndpoint(data("http://127.0.0.1:1234/mcp"));
