@@ -62,6 +62,7 @@ export const hasModelTools = (reply) =>
 
 export function result(request, body) {
   if (request.params?._meta?.[META_VERSION] === VERSIONS[0]) {
+    body.resultType = "complete";
     body._meta = {
       ...body._meta,
       "io.modelcontextprotocol/serverInfo": {
@@ -273,7 +274,14 @@ if (
       const reply = offlineReply({ id: 1, method });
       assert.equal(hasModelTools(reply), false);
       assert.equal(reply.id, 1);
+      assert.equal(reply.result.resultType, undefined);
     }
+    const modern = offlineReply({
+      id: 1,
+      method: "tools/list",
+      params: { _meta: { [META_VERSION]: VERSIONS[0] } },
+    });
+    assert.equal(modern.result.resultType, "complete");
     assert.equal(offlineReply({ id: 1, method: "tools/call" }), undefined);
     assert.equal(
       offlineReply({
