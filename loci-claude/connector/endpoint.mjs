@@ -6,6 +6,8 @@ import { execFile } from "node:child_process";
 import { join } from "node:path";
 import {
   ConnectorError,
+  AUTHENTICATION_FAILED,
+  KEYCHAIN_FAILED,
   INSPECTION_FAILED,
   STALE,
   UNAVAILABLE,
@@ -19,8 +21,6 @@ const SERVICES = new Set([
   "ai.askloci.enterprise.ai.askloci.agent-api",
 ]);
 const HEX = /^[a-f0-9]{64}$/;
-const KEYCHAIN_FAILED =
-  "Cannot read the Loci credential from Keychain. Check Agent Access in the intended Loci app and run loci_setup again.";
 const INVALID =
   "Loci’s connection settings need refreshing. In the intended Loci app, turn Settings → Advanced → Agent Access off and on when no work is running, then run loci_setup again.";
 export function endpointPath(env = process.env) {
@@ -227,11 +227,49 @@ function keychainToken({ service, account }, signal, execute) {
   });
 }
 
+// Each bridge owns one credential. Share an outstanding prompt and remember
+// denial or timeout until the connector is restarted, even during discovery.
+export class Credentials {
+  #entry;
+  #blocked = false;
+  #rejectedPin;
+
+  async get({ pid, url, pin, service, account }, lookup) {
+    const key = JSON.stringify([pid, url.href, pin, service, account]);
+    if (this.#blocked) throw new ConnectorError(KEYCHAIN_FAILED, "connection_unverified");
+    if (pin === this.#rejectedPin) throw new ConnectorError(AUTHENTICATION_FAILED, "authentication_failed");
+    if (this.#entry?.key === key) return this.#entry.promise;
+    if (this.#entry?.pending) throw new ConnectorError("Loci is changing connections. Try again.");
+    const entry = { key, pin, pending: true };
+    this.#entry = entry;
+    entry.promise = Promise.resolve().then(lookup).catch(() => {
+      this.close();
+      throw new ConnectorError(KEYCHAIN_FAILED, "connection_unverified");
+    }).finally(() => {
+      entry.pending = false;
+    });
+    return entry.promise;
+  }
+
+  reject(pin) {
+    if (pin && this.#entry?.pin === pin) {
+      this.#entry = undefined;
+      this.#rejectedPin = pin;
+    }
+  }
+
+  close() {
+    this.#entry = undefined;
+    this.#blocked = true;
+  }
+}
+
 export async function readEndpoint(
   path,
   signal,
   inspect = inspectListener,
   execute = execFile,
+  credentials = new Credentials(),
 ) {
   let file;
   try {
@@ -293,7 +331,9 @@ export async function readEndpoint(
   await inspect(endpoint, uid, signal);
   signal?.throwIfAborted();
   if (endpoint.token) return endpoint;
-  const token = await keychainToken(endpoint, signal, execute);
+  const token = await credentials.get(endpoint, () =>
+    keychainToken(endpoint, signal, execute),
+  );
   signal?.throwIfAborted();
   // A Keychain prompt can outlast the original listener.
   await inspect(endpoint, uid, signal);
@@ -367,6 +407,50 @@ if (
       { credential_account: ["a".repeat(64)] },
     ])
       assert.throws(() => parse(changes), ConnectorError);
+  });
+  test("concurrent requests share a prompt and denial stops background retries", async () => {
+    const folder = await mkdtemp(join(tmpdir(), "loci-session-"));
+    const path = join(folder, "agent-api.json");
+    const save = (changes) =>
+      writeFile(path, JSON.stringify({ ...v2, ...changes }), { mode: 0o600 });
+    let reads = 0;
+    let checks = 0;
+    let denied = false;
+    const session = new Credentials();
+    const inspect = async () => { checks++; };
+    const execute = (_file, _args, _options, done) => {
+      reads++;
+      setImmediate(() => done(denied ? new Error("denied") : null, Buffer.from("a".repeat(64))));
+    };
+    const read = (credentials = session) =>
+      readEndpoint(path, undefined, inspect, execute, credentials);
+    try {
+      await save({});
+      await Promise.all([read(), read(), read()]);
+      assert.equal(reads, 1);
+      assert.equal(checks, 6);
+      await save({ tls_certificate_der: "bmV3" });
+      await read();
+      assert.equal(reads, 2);
+      denied = true;
+      await save({ pid: 43 });
+      await Promise.all([read(), read(), read()].map((request) =>
+        assert.rejects(request, /Restart/),
+      ));
+      denied = false;
+      await assert.rejects(read(), /Restart/);
+      assert.equal(reads, 3);
+      const restarted = new Credentials();
+      await read(restarted);
+      restarted.reject(v2.tls_certificate_der);
+      await assert.rejects(read(restarted), { connectionState: "authentication_failed" });
+      assert.equal(reads, 4);
+      await save({ tls_certificate_der: "bmV3" });
+      await read(restarted);
+      assert.equal(reads, 5);
+    } finally {
+      await rm(folder, { recursive: true, force: true });
+    }
   });
   test("Keychain lookup follows listener checks and never exposes subprocess errors", async () => {
     const folder = await mkdtemp(join(tmpdir(), "loci-keychain-"));

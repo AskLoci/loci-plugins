@@ -3,7 +3,7 @@ import { pathToFileURL } from "node:url";
 // a failed file-writing or generation request must never be silently repeated.
 import { request as httpsRequest } from "node:https";
 import { request as httpRequest } from "node:http";
-import { readEndpoint, endpointPath } from "./endpoint.mjs";
+import { Credentials, readEndpoint, endpointPath } from "./endpoint.mjs";
 import { SseReader } from "./sse.mjs";
 import {
   ConnectorError,
@@ -40,12 +40,14 @@ export class Bridge {
   constructor({
     path = endpointPath(),
     send,
-    read = readEndpoint,
+    read,
     limits = {},
   }) {
+    this.credentials = new Credentials();
     this.path = path;
     this.send = send;
-    this.read = read;
+    this.read = read ?? ((file, signal) =>
+      readEndpoint(file, signal, undefined, undefined, this.credentials));
     this.limits = {
       connect: 3000,
       idle: 90000,
@@ -63,6 +65,7 @@ export class Bridge {
     this.catalog = undefined;
   }
   close() {
+    this.credentials.close();
     this.closed = true;
     for (const entry of this.active) entry.controller.abort();
   }
@@ -376,6 +379,7 @@ export class Bridge {
         throw new ConnectorError(
           "The Loci connector does not follow redirects.",
         );
+      if (status === 401) this.credentials.reject(endpoint.pin);
       if ([401, 403, 413, 421].includes(status)) {
         const messages = {
           401: AUTHENTICATION_FAILED,

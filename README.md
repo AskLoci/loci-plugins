@@ -74,7 +74,9 @@ If the saved connection is stale or refused, setup gives a connection-repair ste
 
 ### Mac credential migration
 
-The Node connector in this checkout supports both the original discovery file and schema 2. Claude Code, Gemini CLI and Antigravity use this connector. Update the connector before switching the app to schema 2. The connector verifies the local listener, retrieves the app credential from macOS Keychain and checks the listener again before sending a request. If access fails, check the intended app and run `loci_setup` again. Never paste an access token into a command, configuration or chat.
+The Node connector in this checkout supports both the original discovery file and schema 2. Claude Code, Gemini CLI and Antigravity use this connector. Update the connector before switching the app to schema 2. The connector verifies the local listener, retrieves the app credential from macOS Keychain and checks the listener again before sending a request. Never paste an access token into a command, configuration or chat.
+
+Each running connector shares one Keychain lookup across requests to the same protected connection. A new connector process or a changed connection can prompt again. If access is denied or times out, restart the connector when you’re ready to retry. Legacy connections continue to read the owner-only file.
 
 The signed Codex and Cursor executables and MCP bundle have independent releases. The [native connector source](https://github.com/AskLoci/loci-agent/blob/main/src/endpoint.rs) lives in AskLoci/loci-agent. Before updating the app, confirm the packaged connector reports `2` in `agent_discovery_schemas` from `--build-info`. The current [Hermes manifest](./loci-hermes/plugin.json) requires the original token field. A schema 2 app needs a compatible Hermes integration.
 

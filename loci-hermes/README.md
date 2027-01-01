@@ -52,6 +52,8 @@ Model inference runs on the Mac. Inputs, file paths and returned results enter t
 
 In HTTP mode Hermes handles the local bearer. In stdio mode the bundled connector checks the local listener and reads the credential from macOS Keychain or the older owner-only discovery record. macOS may request approval. Do not paste tokens into chat or configuration.
 
+Each running connector shares one Keychain lookup across requests to the same protected connection. A new connector process or a changed connection can prompt again. If access is denied or times out, restart the connector when you’re ready to retry. Legacy connections continue to read the owner-only file.
+
 The separately installed Loci app has access to authorized local files and models. Tools can download models, write requested extraction output and maintain a local search index; approve only the paths and operations you intend. App installation and model downloads use the network. Loci's own diagnostics settings and data practices are described in its [privacy policy](https://askloci.ai/privacy). The plugin does not change those settings or expose Loci's private conversations, mail accounts or memories.
 
 [Support](https://askloci.ai/support) · [Privacy](https://askloci.ai/privacy) · [Terms](https://askloci.ai/terms)
