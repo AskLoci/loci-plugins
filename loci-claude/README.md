@@ -41,6 +41,8 @@ Model inference runs on your Mac. The assistant receives the prompts, paths and 
 
 The connector communicates only with Loci over local loopback. It reads Loci’s owner-only connection file. For schema 2, it verifies the local listener before retrieving the credential from macOS Keychain and checks the listener again afterward. Older apps can still supply schema 1. Never paste a token into a command, configuration or chat. Model downloads use the model sources configured by Loci. The connector has no separate analytics or external reporting endpoint; Loci’s own data practices are described in its privacy policy.
 
+Each running connector shares one Keychain lookup across requests to the same protected connection. A new connector process or a changed connection can prompt again. If access is denied or times out, restart the connector when you’re ready to retry. Legacy connections continue to read the owner-only file.
+
 If the connection is unavailable, open Loci and check Agent Access. For damaged connection settings, first identify the intended Loci app. Let active work and downloads finish before turning Settings → Advanced → Agent Access off and on. Then ask your assistant to check the connection again. Reopen that same app only if needed and safe.
 
 [Support](https://askloci.ai/support) · [Privacy](https://askloci.ai/privacy) · [Terms](https://askloci.ai/terms)

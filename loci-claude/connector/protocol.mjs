@@ -15,6 +15,8 @@ export const GUIDE = "https://askloci.ai/agents/";
 export const UNAVAILABLE = `Loci is not connected. Download the Mac app from ${DOWNLOAD} if needed. Open Loci and enable Settings → Advanced → Agent Access, then run loci_setup again.`;
 export const STALE =
   "Loci’s saved connection belongs to an earlier or different app session. Check Agent Access in the intended Loci app, then run loci_setup again. A development or test app may use separate connection settings. No access token was sent.";
+export const KEYCHAIN_FAILED =
+  "Keychain access did not complete. Restart the Loci connector to try again.";
 export const INSPECTION_FAILED =
   "Loci’s saved connection could not be verified. Check that the intended Loci direct-download app is open with Settings → Advanced → Agent Access enabled, then run loci_setup again. No access token was sent.";
 export const AUTHENTICATION_FAILED =
@@ -62,6 +64,7 @@ export const hasModelTools = (reply) =>
 
 export function result(request, body) {
   if (request.params?._meta?.[META_VERSION] === VERSIONS[0]) {
+    body.resultType = "complete";
     body._meta = {
       ...body._meta,
       "io.modelcontextprotocol/serverInfo": {
@@ -174,7 +177,7 @@ export function setupReport(request, connected, detail, connectionState) {
       app_channel: "direct",
     },
     message: detail,
-    next_step: connected
+    next_step: detail === KEYCHAIN_FAILED ? "restart_connector" : connected
       ? "check_models"
       : state === "unavailable"
         ? "install_or_open_loci"
@@ -273,7 +276,14 @@ if (
       const reply = offlineReply({ id: 1, method });
       assert.equal(hasModelTools(reply), false);
       assert.equal(reply.id, 1);
+      assert.equal(reply.result.resultType, undefined);
     }
+    const modern = offlineReply({
+      id: 1,
+      method: "tools/list",
+      params: { _meta: { [META_VERSION]: VERSIONS[0] } },
+    });
+    assert.equal(modern.result.resultType, "complete");
     assert.equal(offlineReply({ id: 1, method: "tools/call" }), undefined);
     assert.equal(
       offlineReply({
