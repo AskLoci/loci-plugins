@@ -79,4 +79,4 @@ Use `loci_transcribe` only when advertised. Supply an authorized absolute audio 
 
 Inference runs locally. Inputs, paths and returned results shared with Hermes remain in its conversation and follow its data policies. File-local processing avoids automatically sharing the entire source, but summaries, values, quotes and search passages can disclose source information. If the user's requirement prohibits that disclosure, do not read the file into the assistant or invoke a tool that returns it.
 
-Hermes discovers the local endpoint and attaches its bearer token through its built-in application connection. The package does not read credentials or run a separate connector. Never read, copy or print the token. For HTTP 401, use the targeted repair in setup and reconnect the Loci MCP server. For a closed app or disabled Agent Access, use setup. Preserve unrelated running apps and active work.
+The installed integration handles local discovery and authentication. Never read, copy or print the token. For HTTP 401 or a closed app, use setup. Preserve unrelated running apps and active work.

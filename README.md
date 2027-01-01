@@ -72,6 +72,12 @@ Open Loci and enable **Settings → Advanced → Agent Access**. Keep Loci runni
 
 If the saved connection is stale or refused, setup gives a connection-repair step before any model work. App and plugin updates are separate; each client can have a different plugin version.
 
+### Mac credential migration
+
+The Node connector in this checkout supports both the original discovery file and schema 2. Claude Code, Gemini CLI and Antigravity use this connector. Update the connector before switching the app to schema 2. The connector verifies the local listener, retrieves the app credential from macOS Keychain and checks the listener again before sending a request. If access fails, check the intended app and run `loci_setup` again. Never paste an access token into a command, configuration or chat.
+
+The signed Codex and Cursor executables and MCP bundle have independent releases. The [native connector source](https://github.com/AskLoci/loci-agent/blob/main/src/endpoint.rs) lives in AskLoci/loci-agent. Before updating the app, confirm the packaged connector reports `2` in `agent_discovery_schemas` from `--build-info`. The current [Hermes manifest](./loci-hermes/plugin.json) requires the original token field. A schema 2 app needs a compatible Hermes integration.
+
 ## Data and file access
 
 Model inference runs on your Mac. Prompts, paths and returned results shared in your assistant conversation follow that assistant’s data policies. File tools can read paths you authorize; summaries, extracted values, quotes and search passages can reveal information from those files.
@@ -79,3 +85,18 @@ Model inference runs on your Mac. Prompts, paths and returned results shared in 
 The connector reads Loci’s owner-only connection file and sends its credential only over loopback. It has no separate analytics or external reporting endpoint. Loci’s data practices are described in its privacy policy.
 
 [Support](https://askloci.ai/support) · [Privacy](https://askloci.ai/privacy) · [Terms](https://askloci.ai/terms)
+
+### Switching an existing connection
+
+Update all clients first. For the native connector, check that `--build-info`
+reports `agent_tls_pinning` as true and lists discovery schemas 1 and 2.
+Finish active requests. In **Settings → Connections**, find **Let other
+apps use Loci** and choose **Protected access → Switch**. This rotates the token and changes the listener
+address. Reconnect manually configured clients. If an integration requires a
+static token or plain HTTP, keep the existing profile unchanged until the
+integration supports the protected connection.
+
+Protected profiles use TLS 1.3 and the current listener certificate from
+`tls_certificate_der`. Each restart issues a new certificate. If a listener
+runs continuously for nearly a year, restart Agent Access between tasks to
+renew it. Never add this certificate to the system trust store.

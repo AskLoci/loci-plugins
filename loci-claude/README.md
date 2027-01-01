@@ -39,8 +39,23 @@ File, extraction, search and transcription tools are available only when the con
 
 Model inference runs on your Mac. The assistant receives the prompts, paths and results used in your conversation, under that assistant’s data policies. Summaries, extracted values, evidence quotes, search passages and transcripts can disclose information from selected files.
 
-The connector communicates only with Loci over local loopback. It reads Loci’s owner-only connection file and never needs you to paste its access token. Model downloads use the model sources configured by Loci. The connector has no separate analytics or external reporting endpoint; Loci’s own data practices are described in its privacy policy.
+The connector communicates only with Loci over local loopback. It reads Loci’s owner-only connection file. For schema 2, it verifies the local listener before retrieving the credential from macOS Keychain and checks the listener again afterward. Older apps can still supply schema 1. Never paste a token into a command, configuration or chat. Model downloads use the model sources configured by Loci. The connector has no separate analytics or external reporting endpoint; Loci’s own data practices are described in its privacy policy.
 
 If the connection is unavailable, open Loci and check Agent Access. For damaged connection settings, first identify the intended Loci app. Let active work and downloads finish before turning Settings → Advanced → Agent Access off and on. Then ask your assistant to check the connection again. Reopen that same app only if needed and safe.
 
 [Support](https://askloci.ai/support) · [Privacy](https://askloci.ai/privacy) · [Terms](https://askloci.ai/terms)
+
+### Switching an existing connection
+
+Update all clients first. For the native connector, check that `--build-info`
+reports `agent_tls_pinning` as true and lists discovery schemas 1 and 2.
+Finish active requests. In **Settings → Connections**, find **Let other
+apps use Loci** and choose **Protected access → Switch**. This rotates the token and changes the listener
+address. Reconnect manually configured clients. If an integration requires a
+static token or plain HTTP, keep the existing profile unchanged until the
+integration supports the protected connection.
+
+Protected profiles use TLS 1.3 and the current listener certificate from
+`tls_certificate_der`. Each restart issues a new certificate. If a listener
+runs continuously for nearly a year, restart Agent Access between tasks to
+renew it. Never add this certificate to the system trust store.
