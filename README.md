@@ -14,7 +14,7 @@ codex plugin marketplace add AskLoci/loci-plugins
 
 In the desktop app, open the Plugins Directory, select **Loci**, and install the **Loci** plugin. If the marketplace does not appear, restart the desktop app. Start a new chat and ask: “Help me set up Loci.”
 
-[Download the Codex plugin (0.1.13)](https://github.com/AskLoci/loci-plugins/releases/download/v0.1.13/loci-0.1.13-macos-arm64.zip).
+[Download the Codex plugin (0.1.14)](https://github.com/AskLoci/loci-plugins/releases/download/v0.1.14/loci-0.1.14-macos-arm64.zip).
 
 ## Claude Code
 
@@ -33,7 +33,7 @@ Start a new conversation and ask: “Help me set up Loci.” [Setup and data han
 
 Open **Customize → Plugins** and add `https://github.com/AskLoci/loci-plugins` as a repository source. Install **Loci**, start a new conversation, and ask: “Help me set up Loci.” [Setup and data handling](./loci-cursor/README.md).
 
-[Download the Cursor plugin (0.1.13)](https://github.com/AskLoci/loci-plugins/releases/download/v0.1.13/loci-cursor-0.1.13-macos-arm64.zip).
+[Download the Cursor plugin (0.1.14)](https://github.com/AskLoci/loci-plugins/releases/download/v0.1.14/loci-cursor-0.1.14-macos-arm64.zip).
 
 ## Gemini CLI
 
@@ -78,7 +78,7 @@ The Node connector in this checkout supports both the original discovery file an
 
 Each running connector shares one Keychain lookup across requests to the same protected connection. A new connector process or a changed connection can prompt again. If access is denied or times out, restart the connector when you’re ready to retry. Legacy connections continue to read the owner-only file.
 
-The signed Codex and Cursor executables and MCP bundle have independent releases. The [native connector source](https://github.com/AskLoci/loci-agent/blob/main/src/endpoint.rs) lives in AskLoci/loci-agent. Before updating the app, confirm the packaged connector reports `2` in `agent_discovery_schemas` from `--build-info`. The current [Hermes manifest](./loci-hermes/plugin.json) requires the original token field. A schema 2 app needs a compatible Hermes integration.
+Codex, Cursor, Hermes and the MCP bundle 0.1.14 include the same signed and notarized Mac connector (0.1.8). It supports both legacy profiles and protected connections. On a protected profile, the connector checks the local listener, retrieves the credential from Keychain and pins the listener’s TLS certificate. Restart the connector after a denied or timed-out Keychain request.
 
 ## Data and file access
 

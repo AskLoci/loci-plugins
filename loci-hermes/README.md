@@ -20,16 +20,16 @@ hermes plugins enable loci
 ## Set up
 
 1. Install and enable this plugin in Hermes. You can do this before installing Loci.
-2. Ask Hermes: “Help me set up Loci.” If needed, [download Loci for Mac](https://askloci.ai/download/mac/0.1.33/0.1.33/Loci-48038e3963f894b295bf4e449879fc30790826732bf74d9e6fc7324aaadc90ec.dmg/Loci.dmg), open the disk image, and run **Install Loci**.
+2. Ask Hermes: “Help me set up Loci.” If needed, [download Loci for Mac](https://askloci.ai/download/mac/2.3.8/2.3.8/Loci-0942a5cfd5dec187b96ecf164924c79f392d20b9bd19375e01073e54e04e36bc.dmg/Loci.dmg), open the disk image, and run **Install Loci**.
 3. Open Loci, complete its setup, and enable **Settings → Advanced → Agent Access**. Keep Loci running in the background.
 4. Run `/reload-mcp` or start a new Hermes conversation. Ask “Check my Loci models and give me one short local answer.” Reuse an installed model, or approve a compatible model download after reviewing its size.
 
-The original HTTP package uses local application discovery. The replacement package uses a signed connector that supports both discovery formats. Both retain Hermes approval controls for write-capable tools. Never add a token to the discovery file by hand.
+Version 0.1.14 uses a signed stdio connector for both protected and legacy profiles. Hermes still asks for approval for write-capable tools. Update the plugin before switching an existing profile to protected access. Never add a token to the discovery file by hand.
 
-The linked installer is Loci 0.1.33 (61,905,465 bytes). Verify its SHA-256 before opening:
+The linked installer is Loci 2.3.8 (91,949,843 bytes). Verify its SHA-256 before opening:
 
 ```text
-48038e3963f894b295bf4e449879fc30790826732bf74d9e6fc7324aaadc90ec
+0942a5cfd5dec187b96ecf164924c79f392d20b9bd19375e01073e54e04e36bc
 ```
 
 ## Try it
@@ -50,7 +50,7 @@ If model files are being checked, or a download is paused or installing, preserv
 
 Model inference runs on the Mac. Inputs, file paths and returned results enter the Hermes conversation and follow the data policies of the model provider configured in Hermes. Selected-file processing can avoid sending whole documents to that provider, but returned summaries, quotes, extracted values, search passages and transcripts can still disclose their contents.
 
-In HTTP mode Hermes handles the local bearer. In stdio mode the bundled connector checks the local listener and reads the credential from macOS Keychain or the older owner-only discovery record. macOS may request approval. Do not paste tokens into chat or configuration.
+The bundled connector checks the local listener and reads the credential from macOS Keychain or the older owner-only discovery record. macOS may request approval. Do not paste tokens into chat or configuration.
 
 Each running connector shares one Keychain lookup across requests to the same protected connection. A new connector process or a changed connection can prompt again. If access is denied or times out, restart the connector when you’re ready to retry. Legacy connections continue to read the owner-only file.
 

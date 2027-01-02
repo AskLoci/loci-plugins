@@ -8,7 +8,7 @@
     "url": "https://github.com/AskLoci/loci-plugins",
     "source": "github"
   },
-  "version": "0.1.13",
+  "version": "0.1.14",
   "icons": [
     {
       "src": "https://raw.githubusercontent.com/AskLoci/loci-plugins/main/loci/assets/loci.png",
@@ -21,8 +21,8 @@
   "packages": [
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/AskLoci/loci-plugins/releases/download/v0.1.13/loci-0.1.13-macos-arm64.mcpb",
-      "fileSha256": "90c0e03a919fe5d47f2af333929d581b728feea69e93d98be500da0564992de6",
+      "identifier": "https://github.com/AskLoci/loci-plugins/releases/download/v0.1.14/loci-0.1.14-macos-arm64.mcpb",
+      "fileSha256": "2153045e12bfbdc246a6622f43a2e8825bb8ca55a7864d4701e2ee21754a4f8a",
       "transport": {
         "type": "stdio"
       }

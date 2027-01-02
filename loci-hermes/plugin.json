@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "loci",
-  "version": "0.1.0",
+  "version": "0.1.14",
   "description": "Use models on your Mac alongside Hermes for selected-file summaries, document extraction, folder search, audio transcription and batch processing.",
   "author": {
     "name": "Loci",
@@ -37,15 +37,6 @@
           },
           "requires": {
             "app": false
-          },
-          "liveness": {
-            "kind": "server_json",
-            "path": "~/Library/Application Support/LociRust/agent-api.json",
-            "fields": {
-              "url": "mcp_url",
-              "token": "token",
-              "pid": "pid"
-            }
           },
           "trust": "untrusted",
           "timeout": 600

@@ -15,8 +15,8 @@ If Loci tools are missing, check whether the plugin is enabled and whether the d
 
 When the app is absent:
 
-1. Offer [Download Loci for Mac](https://askloci.ai/download/mac/0.1.33/0.1.33/Loci-48038e3963f894b295bf4e449879fc30790826732bf74d9e6fc7324aaadc90ec.dmg/Loci.dmg). Use available tools to help with authorized installation.
-2. Before opening the downloaded image, verify its SHA-256 is `48038e3963f894b295bf4e449879fc30790826732bf74d9e6fc7324aaadc90ec` and its size is 61,905,465 bytes. This pins the official Loci 0.1.33 installer. Stop on a mismatch; do not substitute another download or bypass verification.
+1. Offer [Download Loci for Mac](https://askloci.ai/download/mac/2.3.8/2.3.8/Loci-0942a5cfd5dec187b96ecf164924c79f392d20b9bd19375e01073e54e04e36bc.dmg/Loci.dmg). Use available tools to help with authorized installation.
+2. Before opening the downloaded image, verify its SHA-256 is `0942a5cfd5dec187b96ecf164924c79f392d20b9bd19375e01073e54e04e36bc` and its size is 91,949,843 bytes. This pins the official Loci 2.3.8 installer. Stop on a mismatch; do not substitute another download or bypass verification.
 3. Open the verified disk image and run **Install Loci**. Complete first-time setup in the installed app.
 4. Enable **Settings → Advanced → Agent Access**, then keep Loci running in the background.
 5. Run `/reload-mcp` or start a new Hermes session to connect and discover its tools; call `loci_status`.
