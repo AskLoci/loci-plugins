@@ -56,7 +56,7 @@ test("Cursor resolves the same signed runtime while package versions remain inde
   }
   if (process.platform === "darwin" && process.arch === "arm64") {
     for (const executable of [codexExecutable, cursorExecutable]) {
-      assert.equal((await run(executable, ["--version"], { timeout: 10000 })).stdout.trim(), "0.1.7");
+      assert.equal((await run(executable, ["--version"], { timeout: 10000 })).stdout.trim(), "0.1.8");
     }
   }
 });
